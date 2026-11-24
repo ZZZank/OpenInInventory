@@ -23,13 +23,13 @@ public class CommonOpenInInventoryPlugin implements OpenInInventoryPlugin {
         registry.registerIfPresent(ResourceLocation.tryParse("writable_book"));
 
         var helper = new ModSupportHelper(registry);
-        if (helper.check("scannable")) {
+        if (helper.enter("scannable")) {
             helper.tryRegister("scanner", true);
         }
-        if (helper.check("extendedcrafting")) {
+        if (helper.enter("extendedcrafting")) {
             helper.tryRegister("handheld_table");
         }
-        if (helper.check("crafting_on_a_stick")) {
+        if (helper.enter("crafting_on_a_stick")) {
             var items = Arrays.asList(
                 "crafting_table",
                 "loom",
@@ -45,7 +45,7 @@ public class CommonOpenInInventoryPlugin implements OpenInInventoryPlugin {
                 helper.tryRegister(item);
             }
         }
-        if (helper.check("refinedstorage")) {
+        if (helper.enter("refinedstorage")) {
             var items = Arrays.asList(
                 "portable_grid", // RS & RS2
                 "creative_portable_grid", // RS & RS2
@@ -66,7 +66,7 @@ public class CommonOpenInInventoryPlugin implements OpenInInventoryPlugin {
                 helper.tryRegister(item);
             }
         }
-        if (helper.check("ae2")) {
+        if (helper.enter("ae2")) {
             helper.tryRegister("wireless_terminal");
             helper.tryRegister("wireless_crafting_terminal");
 
@@ -76,7 +76,7 @@ public class CommonOpenInInventoryPlugin implements OpenInInventoryPlugin {
             helper.tryRegister("portable_item_cell_{ae2:capacity}");
             helper.tryRegister("portable_fluid_cell_{ae2:capacity}");
         }
-        if (helper.check("patchouli")) {
+        if (helper.enter("patchouli")) {
             if (BuiltInRegistries.ITEM.containsKey(helper.id("guide_book"))) {
                 var baseItem = BuiltInRegistries.ITEM.get(helper.id("guide_book"));
                 Class<? extends Item> baseType = baseItem

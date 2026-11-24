@@ -3,7 +3,7 @@ package zank.mods.open_in_inventory.impl.compat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonPrimitive;
 import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.DataResult;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import zank.mods.open_in_inventory.OpenInInventory;
 import zank.mods.open_in_inventory.api.OpenAction;
@@ -34,18 +34,16 @@ public class ProvideConfigOpenAction implements OpenInInventoryPlugin {
         }
 
         for (var json : entries) {
-            DataResult<? extends OpenAction> result;
+            Codec<? extends OpenAction> codec;
             if (json.isJsonPrimitive()) {
-                result = WildCardOpenAction.CODEC.decode(JsonOps.INSTANCE, json)
-                    .map(Pair::getFirst);
+                codec = WildCardOpenAction.CODEC;
             } else {
-                result = DefaultOpenAction.CODEC.decode(JsonOps.INSTANCE, json)
-                    .map(Pair::getFirst);
+                codec = DefaultOpenAction.CODEC;
             }
-            result.resultOrPartial(error -> OpenInInventory.LOGGER.error(
-                    "Error when parsing open action from config: {}",
-                    error
-                ))
+
+            codec.decode(JsonOps.INSTANCE, json)
+                .map(Pair::getFirst)
+                .resultOrPartial(error -> OpenInInventory.LOGGER.error("Error when parsing open action from config: {}", error))
                 .ifPresent(action -> registry.register(action.stack(), action.sneak()));
         }
     }

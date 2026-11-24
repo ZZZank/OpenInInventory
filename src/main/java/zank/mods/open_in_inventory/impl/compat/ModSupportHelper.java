@@ -20,9 +20,14 @@ public final class ModSupportHelper {
         this.registry = registry;
     }
 
-    public boolean check(String mod) {
+    public boolean enter(String mod) {
         this.mod = mod;
         return Platform.isModLoaded(mod);
+    }
+
+    @Deprecated
+    public boolean check(String mod) {
+        return enter(mod);
     }
 
     public ResourceLocation id(String path) {
@@ -46,7 +51,7 @@ public final class ModSupportHelper {
         return registered;
     }
 
-    /// @see #tryRegister(String, boolean)
+    /// Equivalent of calling [#tryRegister(String, boolean)] with `sneak` being `false`
     public Collection<OpenAction> tryRegister(String path) {
         return tryRegister(path, false);
     }
