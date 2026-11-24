@@ -105,6 +105,17 @@ public class ActionHandler {
         return null;
     }
 
+    private static void toggleSneak(Minecraft client, boolean sneak) {
+        if (client.options.toggleCrouch().get()) {
+            // when 'toggleCrouch' is on, press the key once will toggle sneak on/off
+            // if pressing: sneaking = !sneaking
+            client.options.keyShift.setDown(true);
+        } else {
+            // sneaking = pressing
+            client.options.keyShift.setDown(sneak);
+        }
+    }
+
     private interface ActionState {
         ActionState IDLE = new Idle();
 
@@ -167,11 +178,7 @@ public class ActionHandler {
 
             var shouldUpdateSneak = matched.sneak() != client.options.keyShift.isDown();
             if (shouldUpdateSneak) {
-                if (client.options.toggleCrouch().get()) {
-                    client.options.keyShift.setDown(true);
-                } else {
-                    client.options.keyShift.setDown(matched.sneak());
-                }
+                toggleSneak(client, matched.sneak());
             }
 
             return new Swapped(swapFrom, swapTo, world.getGameTime() + OpenInInventory.CONFIG.openDelay(), matched, shouldUpdateSneak);
@@ -201,11 +208,7 @@ public class ActionHandler {
             client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
 
             if (shouldUpdateSneak) {
-                if (client.options.toggleCrouch().get()) {
-                    client.options.keyShift.setDown(true);
-                } else {
-                    client.options.keyShift.setDown(!action.sneak());
-                }
+                toggleSneak(client, !action.sneak());
             }
             if (OpenInInventory.CONFIG.debug()) {
                 OpenInInventory.LOGGER.info("SWAPPED -> USED, action match: {}", action);
