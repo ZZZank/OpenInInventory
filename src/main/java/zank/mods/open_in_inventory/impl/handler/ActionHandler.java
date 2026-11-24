@@ -16,7 +16,6 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -38,8 +37,10 @@ public class ActionHandler {
     public EventResult beforeMouseClicked(
         Minecraft client,
         Screen _screen,
-        //$ if <26.1 'double mouseX, double mouseY, int button' else 'net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick'
+        //? if <26.1
         double mouseX, double mouseY, int button
+        //? else
+        //net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick
     ) {
         //? if >= 26.1
         //var button = event.button();
@@ -48,7 +49,7 @@ public class ActionHandler {
         }
 
         var newState = state.onRightClick(client, _screen);
-        if (newState != state) {
+        if (newState != null) {
             state = newState;
             return EventResult.interruptFalse();
         }
@@ -77,14 +78,17 @@ public class ActionHandler {
 
         var client = Minecraft.getInstance();
         if (client.screen instanceof AccessHandledScreen access) {
-            var matched = matchAction(client.screen, client.player, access.getHoveredSlot());
+            var matched = matchAction(client, access.getHoveredSlot());
             if (matched != null) {
                 lines.add(Component.translatable("open_in_inventory.tooltip.use"));
             }
         }
     }
 
-    private static OpenAction matchAction(@Nullable Screen screen, @Nullable Player player, @Nullable Slot focused) {
+    private static OpenAction matchAction(Minecraft client, @Nullable Slot focused) {
+        var screen = client.screen;
+        var player = client.player;
+
         if (
             // basic
             screen != null
@@ -119,8 +123,10 @@ public class ActionHandler {
     private interface ActionState {
         ActionState IDLE = new Idle();
 
+        /// Non-null return value will consume the click event
+        @Nullable
         default ActionState onRightClick(Minecraft client, Screen screen) {
-            return this;
+            return null;
         }
 
         default ActionState tick(Minecraft client, ClientLevel world) {
@@ -139,13 +145,13 @@ public class ActionHandler {
             var player = client.player;
             var world = client.level;
             if (player == null || world == null || !(_screen instanceof AbstractContainerScreen<?> screen)) {
-                return this;
+                return null;
             }
 
             var focused = ((AccessHandledScreen) screen).getHoveredSlot();
-            var matched = matchAction(screen, player, focused);
+            var matched = matchAction(client, focused);
             if (matched == null) {
-                return this;
+                return null;
             }
 
             var swapFrom = focused.getContainerSlot();
@@ -173,7 +179,7 @@ public class ActionHandler {
                 net.minecraft.world.inventory.ClickType.SWAP
             );
             if (player.getMainHandItem() != stackBeforeSwap) {
-                return this;
+                return null;
             }
 
             var shouldUpdateSneak = matched.sneak() != client.options.keyShift.isDown();
@@ -187,7 +193,6 @@ public class ActionHandler {
 
     /// stack swapped, but not yet used
     private record Swapped(int swapFrom, int swapTo, long itemUseAt, OpenAction action, boolean shouldUpdateSneak) implements ActionState {
-
         @Override
         public ActionState tick(Minecraft client, ClientLevel world) {
             var player = client.player;
@@ -203,11 +208,11 @@ public class ActionHandler {
             }
 
             // player.closeContainer();
-            // ^ can be used for clearing container menu, so that when we open a chest after
-            // SWAP_BACK stage, it will not revert the inventory back to SWAPPED
+            // ^ can be used for clearing container menu and synchronize inventory state, so that when we open a chest
+            // after SWAP_BACK, it will not revert the inventory state back to SWAPPED
 
-            // the two lines below is for simulating .closeContainer() without closing screen
-            // because closing screen will grab the mouse cursor, which is an awful experience
+            // the two lines below is for simulating .closeContainer() without closing screen because closing screen
+            // will grab the mouse cursor, which is an awful experience
             player.connection.send(new ServerboundContainerClosePacket(player.containerMenu.containerId));
             player.containerMenu = player.inventoryMenu;
 
@@ -226,8 +231,7 @@ public class ActionHandler {
     }
 
     /// stack used, but not yet swapped back
-    private record Used(int swapA, int swapB) implements ActionState {
-
+    private record Used(int swapFrom, int swapTo) implements ActionState {
         @Override
         public ActionState screenClosed(Minecraft client) {
             var player = client.player;
@@ -237,7 +241,7 @@ public class ActionHandler {
                 }
                 client.setScreen(new InventoryScreen(player));
             }
-            return new SwapBackScreen(swapA, swapB);
+            return new SwapBackScreen(swapFrom, swapTo);
         }
     }
 
@@ -266,9 +270,14 @@ public class ActionHandler {
                     //$ if <26.1 'net.minecraft.world.inventory.ClickType.SWAP' else 'net.minecraft.world.inventory.ContainerInput.SWAP'
                     net.minecraft.world.inventory.ClickType.SWAP
                 );
-            } else {
-                // TODO: debug log
+            } else if (OpenInInventory.CONFIG.debug()) {
+                OpenInInventory.LOGGER.warn("Unable to locate previously swapped slot at {}, skipping", swapFrom);
             }
+
+            if (OpenInInventory.CONFIG.debug()) {
+                OpenInInventory.LOGGER.info("SWAP_BACK_SCREEN -> IDLE");
+            }
+
             return ActionState.IDLE;
         }
     }
