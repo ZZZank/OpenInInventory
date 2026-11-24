@@ -30,4 +30,9 @@ public record WildCardOpenAction(Item item) implements OpenAction {
     public boolean match(ItemStack stack) {
         return stack.is(item);
     }
+
+    @Override
+    public Codec<? extends OpenAction> codec() {
+        return CODEC;
+    }
 }

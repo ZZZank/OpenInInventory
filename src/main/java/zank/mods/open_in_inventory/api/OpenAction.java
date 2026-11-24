@@ -1,5 +1,6 @@
 package zank.mods.open_in_inventory.api;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -11,6 +12,8 @@ public interface OpenAction {
     ItemStack stack();
 
     boolean sneak();
+
+    Codec<? extends OpenAction> codec();
 
     default boolean match(ItemStack stack) {
         var match = this.stack();

@@ -20,4 +20,9 @@ public record DefaultOpenAction(ItemStack stack, boolean sneak) implements OpenA
             Codec.BOOL.optionalFieldOf("sneak", OpenAction.SNEAK_DEFAULT).forGetter(DefaultOpenAction::sneak)
         ).apply(instance, DefaultOpenAction::new)
     );
+
+    @Override
+    public Codec<? extends OpenAction> codec() {
+        return CODEC;
+    }
 }

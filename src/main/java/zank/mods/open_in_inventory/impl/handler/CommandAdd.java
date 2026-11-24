@@ -5,6 +5,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
 import dev.architectury.event.events.client.ClientCommandRegistrationEvent.ClientCommandSourceStack;
 import zank.mods.open_in_inventory.OpenInInventory;
@@ -46,8 +47,7 @@ abstract class CommandAdd {
             builder = builder.createOffset(builder.getStart() + lastSpaceAt + 1);
         }
 
-        var suggested = OPTIONS.suggestNext(remaining);
-        for (var option : suggested) {
+        for (var option : OPTIONS.suggestNext(remaining)) {
             builder.suggest("--" + option.name(), Component.translatable("open_in_inventory.command.add.option." + option.name()));
             if (option.hasShorthand()) {
                 builder.suggest("-" + option.shorthand(), Component.literal("Equivalent of: ").append("--" + option.name()));
@@ -88,12 +88,9 @@ abstract class CommandAdd {
             .filter(stack -> !stack.isEmpty())
             .map(actionCtor)
             .map(action -> {
-                if (action instanceof DefaultOpenAction def) {
-                    return DefaultOpenAction.CODEC.encodeStart(JsonOps.INSTANCE, def);
-                } else if (action instanceof WildCardOpenAction wild) {
-                    return WildCardOpenAction.CODEC.encodeStart(JsonOps.INSTANCE, wild);
-                }
-                throw new IllegalArgumentException("Unknown OpenAction instance: " + action);
+                @SuppressWarnings("unchecked")
+                var codec = (Codec<OpenAction>) action.codec();
+                return codec.encodeStart(JsonOps.INSTANCE, action);
             })
             .flatMap(result -> result.resultOrPartial(OpenInInventory.LOGGER::error).stream())
             .toList();
