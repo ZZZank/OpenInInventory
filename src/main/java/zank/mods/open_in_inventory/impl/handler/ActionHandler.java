@@ -191,8 +191,15 @@ public class ActionHandler {
         @Override
         public ActionState tick(Minecraft client, ClientLevel world) {
             var player = client.player;
-            if (player == null || world.getGameTime() < itemUseAt || !action.match(player.getMainHandItem())) {
+            if (player == null || world.getGameTime() < itemUseAt) {
                 return this;
+            }
+
+            if (!action.match(player.getMainHandItem())) {
+                if (OpenInInventory.CONFIG.debug()) {
+                    OpenInInventory.LOGGER.info("SWAPPED -> USED, skipped using");
+                }
+                return new Used(swapFrom, swapTo);
             }
 
             // player.closeContainer();
