@@ -25,27 +25,14 @@ import net.minecraft.world.item.TooltipFlag;
  * @author ZZZank
  */
 public class ActionHandler {
-    /// we assume that both [#swapFrom] and [#swapTo] is targeting [InventoryScreen]
-    private int swapFrom;
-    /// we assume that both [#swapFrom] and [#swapTo] is targeting [InventoryScreen]
-    ///
-    /// Always point to a slot in hotbar, so will always be less than 9
-    private int swapTo;
-
-    private ActionStage stage;
-    private long itemUseAtTime;
-    private OpenAction action;
-    private boolean shouldUpdateSneak;
+    private ActionState state;
 
     public ActionHandler() {
         reset();
     }
 
     public void reset() {
-        stage = ActionStage.IDLE;
-        itemUseAtTime = -1;
-        action = null;
-        shouldUpdateSneak = false;
+        state = ActionState.IDLE;
     }
 
     public EventResult beforeMouseClicked(
@@ -60,98 +47,199 @@ public class ActionHandler {
             return EventResult.pass();
         }
 
-        var player = client.player;
-        var world = client.level;
-        if (player == null || world == null || !(_screen instanceof AbstractContainerScreen<?> screen)) {
-            return EventResult.pass();
+        var newState = state.onRightClick(client, _screen);
+        if (newState != state) {
+            state = newState;
+            return EventResult.interruptFalse();
         }
 
-        var focused = ((AccessHandledScreen) screen).getHoveredSlot();
-        var matched = matchAction(screen, player, focused);
-        if (matched == null) {
-            return EventResult.pass();
-        }
-
-        swapFrom = focused.getContainerSlot();
-        swapTo = player.getInventory()
-            //$ if <26.1 '.selected;' else '.getSelectedSlot();'
-            .selected;
-
-        var stackBeforeSwap = focused.getItem();
-
-        if (OpenInInventory.CONFIG.debug()) {
-            OpenInInventory.LOGGER.info(
-                "IDLE -> SWAPPED, attempt to swap slot(index {}, id {}) with hotbar {} in gui {}",
-                focused.getContainerSlot(),
-                focused.index,
-                swapTo,
-                screen
-            );
-        }
-
-        ((AccessHandledScreen) screen).invokeSlotClicked(
-            focused,
-            focused.index,
-            swapTo,
-            //$ if <26.1 'net.minecraft.world.inventory.ClickType.SWAP' else 'net.minecraft.world.inventory.ContainerInput.SWAP'
-            net.minecraft.world.inventory.ClickType.SWAP
-        );
-        if (player.getMainHandItem() != stackBeforeSwap) {
-            return EventResult.pass();
-        }
-
-        shouldUpdateSneak = matched.sneak() != client.options.keyShift.isDown();
-        if (shouldUpdateSneak) {
-            if (client.options.toggleCrouch().get()) {
-                client.options.keyShift.setDown(true);
-            } else {
-                client.options.keyShift.setDown(matched.sneak());
-            }
-        }
-
-        itemUseAtTime = world.getGameTime() + OpenInInventory.CONFIG.openDelay();
-        stage = ActionStage.SWAPPED;
-        action = matched;
-
-        return EventResult.interruptFalse();
+        return EventResult.pass();
     }
 
     public void tick(ClientLevel world) {
+        state = state.tick(Minecraft.getInstance(), world);
+    }
+
+    public void screenClosed(Minecraft client) {
+        state = state.screenClosed(client);
+    }
+
+    public void tooltip(
+        ItemStack stack,
+        List<Component> lines,
+        //? if > 1.21
+        //net.minecraft.world.item.Item.TooltipContext ignored1,
+        TooltipFlag ignored2
+    ) {
+        if (!(state instanceof Idle)) {
+            return;
+        }
+
         var client = Minecraft.getInstance();
-        var player = client.player;
+        if (client.screen instanceof AccessHandledScreen access) {
+            var matched = matchAction(client.screen, client.player, access.getHoveredSlot());
+            if (matched != null) {
+                lines.add(Component.translatable("open_in_inventory.tooltip.use"));
+            }
+        }
+    }
 
-        if (stage == ActionStage.SWAPPED && player != null && world.getGameTime() >= itemUseAtTime) {
-            var action = this.action;
-            if (action != null && action.match(player.getMainHandItem())) {
-                // player.closeContainer();
-                // ^ can be used for clearing container menu, so that when we open a chest after
-                // SWAP_BACK stage, it will not revert the inventory back to SWAPPED
+    private static OpenAction matchAction(@Nullable Screen screen, @Nullable Player player, @Nullable Slot focused) {
+        if (
+            // basic
+            screen != null
+            && player != null
+            && focused != null
+            && !OpenInInventory.isShiftPressed(Minecraft.getInstance())
+            // config
+            && (!OpenInInventory.CONFIG.requireSingleStack() || focused.getItem().getCount() == 1)
+            && (!OpenInInventory.CONFIG.requireEmptyMainHand() || player.getMainHandItem().isEmpty())
+            && !OpenInInventory.isScreenBlackListed(screen)
+            // container
+            && focused.container == player.getInventory()
+            && screen instanceof AbstractContainerScreen<?> handled
+            && handled.getMenu().getCarried().isEmpty()
+        ) {
+            return OpenInInventory.ACTION_REGISTRY.get(focused.getItem());
+        }
+        return null;
+    }
 
-                // the two lines below is for simulating .closeContainer() without closing screen
-                // because closing screen will grab the mouse cursor, which is an awful experience
-                player.connection.send(new ServerboundContainerClosePacket(player.containerMenu.containerId));
-                player.containerMenu = player.inventoryMenu;
+    private interface ActionState {
+        ActionState IDLE = new Idle();
 
-                assert client.gameMode != null;
-                client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        default ActionState onRightClick(Minecraft client, Screen screen) {
+            return this;
+        }
 
-                if (shouldUpdateSneak) {
-                    if (client.options.toggleCrouch().get()) {
-                        client.options.keyShift.setDown(true);
-                    } else {
-                        client.options.keyShift.setDown(!action.sneak());
-                    }
-                }
-                if (OpenInInventory.CONFIG.debug()) {
-                    OpenInInventory.LOGGER.info("SWAPPED -> USED, action match: {}", action);
-                }
-            } else {
-                if (OpenInInventory.CONFIG.debug()) {
-                    OpenInInventory.LOGGER.info("SWAPPED -> USED, skipped using");
+        default ActionState tick(Minecraft client, ClientLevel world) {
+            return this;
+        }
+
+        default ActionState screenClosed(Minecraft client) {
+            return this;
+        }
+    }
+
+    /// before anything happened
+    private record Idle() implements ActionState {
+        @Override
+        public ActionState onRightClick(Minecraft client, Screen _screen) {
+            var player = client.player;
+            var world = client.level;
+            if (player == null || world == null || !(_screen instanceof AbstractContainerScreen<?> screen)) {
+                return this;
+            }
+
+            var focused = ((AccessHandledScreen) screen).getHoveredSlot();
+            var matched = matchAction(screen, player, focused);
+            if (matched == null) {
+                return this;
+            }
+
+            var swapFrom = focused.getContainerSlot();
+            var swapTo = player.getInventory()
+                //$ if <26.1 '.selected;' else '.getSelectedSlot();'
+                .selected;
+
+            var stackBeforeSwap = focused.getItem();
+
+            if (OpenInInventory.CONFIG.debug()) {
+                OpenInInventory.LOGGER.info(
+                    "IDLE -> SWAPPED, attempt to swap slot(index {}, id {}) with hotbar {} in gui {}",
+                    focused.getContainerSlot(),
+                    focused.index,
+                    swapTo,
+                    screen
+                );
+            }
+
+            ((AccessHandledScreen) screen).invokeSlotClicked(
+                focused,
+                focused.index,
+                swapTo,
+                //$ if <26.1 'net.minecraft.world.inventory.ClickType.SWAP' else 'net.minecraft.world.inventory.ContainerInput.SWAP'
+                net.minecraft.world.inventory.ClickType.SWAP
+            );
+            if (player.getMainHandItem() != stackBeforeSwap) {
+                return this;
+            }
+
+            var shouldUpdateSneak = matched.sneak() != client.options.keyShift.isDown();
+            if (shouldUpdateSneak) {
+                if (client.options.toggleCrouch().get()) {
+                    client.options.keyShift.setDown(true);
+                } else {
+                    client.options.keyShift.setDown(matched.sneak());
                 }
             }
-            stage = ActionStage.USED;
-        } else if (stage == ActionStage.SWAP_BACK_SCREEN && player != null && client.screen instanceof AbstractContainerScreen<?> screen) {
+
+            return new Swapped(swapFrom, swapTo, world.getGameTime() + OpenInInventory.CONFIG.openDelay(), matched, shouldUpdateSneak);
+        }
+    }
+
+    /// stack swapped, but not yet used
+    private record Swapped(int swapFrom, int swapTo, long itemUseAt, OpenAction action, boolean shouldUpdateSneak) implements ActionState {
+
+        @Override
+        public ActionState tick(Minecraft client, ClientLevel world) {
+            var player = client.player;
+            if (player == null || world.getGameTime() < itemUseAt || !action.match(player.getMainHandItem())) {
+                return this;
+            }
+
+            // player.closeContainer();
+            // ^ can be used for clearing container menu, so that when we open a chest after
+            // SWAP_BACK stage, it will not revert the inventory back to SWAPPED
+
+            // the two lines below is for simulating .closeContainer() without closing screen
+            // because closing screen will grab the mouse cursor, which is an awful experience
+            player.connection.send(new ServerboundContainerClosePacket(player.containerMenu.containerId));
+            player.containerMenu = player.inventoryMenu;
+
+            assert client.gameMode != null;
+            client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+
+            if (shouldUpdateSneak) {
+                if (client.options.toggleCrouch().get()) {
+                    client.options.keyShift.setDown(true);
+                } else {
+                    client.options.keyShift.setDown(!action.sneak());
+                }
+            }
+            if (OpenInInventory.CONFIG.debug()) {
+                OpenInInventory.LOGGER.info("SWAPPED -> USED, action match: {}", action);
+            }
+
+            return new Used(swapFrom, swapTo);
+        }
+    }
+
+    /// stack used, but not yet swapped back
+    private record Used(int swapA, int swapB) implements ActionState {
+
+        @Override
+        public ActionState screenClosed(Minecraft client) {
+            var player = client.player;
+            if (player != null) {
+                if (OpenInInventory.CONFIG.debug()) {
+                    OpenInInventory.LOGGER.info("USED -> SWAP_BACK_SCREEN");
+                }
+                client.setScreen(new InventoryScreen(player));
+            }
+            return new SwapBackScreen(swapA, swapB);
+        }
+    }
+
+    /// the screen for swapping back stack is opened
+    private record SwapBackScreen(int swapFrom, int swapTo) implements ActionState {
+        @Override
+        public ActionState tick(Minecraft client, ClientLevel world) {
+            var player = client.player;
+            if (player == null || !(client.screen instanceof AbstractContainerScreen<?> screen)) {
+                return this;
+            }
+
             Slot swapTarget = null;
             for (Slot slot : screen.getMenu().slots) {
                 if (slot.getContainerSlot() == this.swapFrom) {
@@ -171,69 +259,7 @@ public class ActionHandler {
             } else {
                 // TODO: debug log
             }
-            stage = ActionStage.IDLE;
+            return ActionState.IDLE;
         }
-    }
-
-    public void screenClosed(Minecraft client) {
-        if (stage == ActionStage.USED) {
-            stage = ActionStage.SWAP_BACK_SCREEN;
-            var player = client.player;
-            if (player != null) {
-                if (OpenInInventory.CONFIG.debug()) {
-                    OpenInInventory.LOGGER.info("USED -> SWAP_BACK_SCREEN");
-                }
-                client.setScreen(new InventoryScreen(player));
-            }
-        }
-    }
-
-    public void tooltip(
-        ItemStack stack,
-        List<Component> lines,
-        //? if > 1.21
-        //net.minecraft.world.item.Item.TooltipContext ignored1,
-        TooltipFlag ignored2
-    ) {
-        var client = Minecraft.getInstance();
-        if (client.screen instanceof AccessHandledScreen access) {
-            var matched = matchAction(client.screen, client.player, access.getHoveredSlot());
-            if (matched != null) {
-                lines.add(Component.translatable("open_in_inventory.tooltip.use"));
-            }
-        }
-    }
-
-    private OpenAction matchAction(@Nullable Screen screen, @Nullable Player player, @Nullable Slot focused) {
-        if (
-            // basic
-            stage == ActionStage.IDLE
-            && screen != null
-            && player != null
-            && focused != null
-            && !OpenInInventory.isShiftPressed(Minecraft.getInstance())
-            // config
-            && (!OpenInInventory.CONFIG.requireSingleStack() || focused.getItem().getCount() == 1)
-            && (!OpenInInventory.CONFIG.requireEmptyMainHand() || player.getMainHandItem().isEmpty())
-            && !OpenInInventory.isScreenBlackListed(screen)
-            // container
-            && focused.container == player.getInventory()
-            && screen instanceof AbstractContainerScreen<?> handled
-            && handled.getMenu().getCarried().isEmpty()
-        ) {
-            return OpenInInventory.ACTION_REGISTRY.get(focused.getItem());
-        }
-        return null;
-    }
-
-    enum ActionStage {
-        /// before anything happened
-        IDLE,
-        /// stack swapped, but not yet used
-        SWAPPED,
-        /// stack used, but not yet swapped back
-        USED,
-        /// the screen for swapping back stack is opened
-        SWAP_BACK_SCREEN
     }
 }
