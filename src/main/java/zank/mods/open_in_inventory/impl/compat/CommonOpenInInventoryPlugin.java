@@ -1,6 +1,7 @@
 package zank.mods.open_in_inventory.impl.compat;
 
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import zank.mods.open_in_inventory.api.OpenActionRegistry;
 import zank.mods.open_in_inventory.api.OpenInInventoryPlugin;
 
@@ -78,8 +79,12 @@ public class CommonOpenInInventoryPlugin implements OpenInInventoryPlugin {
         if (helper.check("patchouli")) {
             if (BuiltInRegistries.ITEM.containsKey(helper.id("guide_book"))) {
                 var baseItem = BuiltInRegistries.ITEM.get(helper.id("guide_book"));
+                Class<? extends Item> baseType = baseItem
+                    //? if >=26.1
+                    //.orElseThrow(() -> new IllegalStateException("'patchouli:guide_book' exists but no such item?!")).value()
+                    .getClass();
                 BuiltInRegistries.ITEM.stream()
-                    .filter(baseItem.getClass()::isInstance)
+                    .filter(baseType::isInstance)
                     .forEach(registry::register);
             }
         }
