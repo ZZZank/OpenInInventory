@@ -23,6 +23,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -69,6 +73,22 @@ public abstract class OpenInInventory {
         //? }
     }
 
+    public static void forEachPlugin(Consumer<OpenInInventoryPlugin> action) {
+        Objects.requireNonNull(action, "action == null");
+
+        for (var plugin : OpenInInventoryPlugin.REGISTRY_EXPOSED_CUZ_LAZINESS) {
+            try {
+                action.accept(plugin);
+            } catch (RuntimeException e) {
+                OpenInInventory.LOGGER.error("Error when applying action on plugin: {}", plugin.getClass().getName(), e);
+            }
+        }
+    }
+
+    public static <T> void forEachPlugin(T target, BiConsumer<OpenInInventoryPlugin, T> action) {
+        forEachPlugin(plugin -> action.accept(plugin, target));
+    }
+
     public static boolean isScreenBlackListed(Screen screen) {
         if (screen == null) {
             return true; // I mean, yeah
@@ -103,17 +123,13 @@ public abstract class OpenInInventory {
 
         // register template before using them (parse config)
         registry.replaceTemplates.clear();
-        for (var plugin : OpenInInventoryPlugin.REGISTRY_EXPOSED_CUZ_LAZINESS) {
-            plugin.registerReplaceTemplate(registry.replaceTemplates);
-        }
+        forEachPlugin(registry.replaceTemplates, OpenInInventoryPlugin::registerReplaceTemplate);
         for (var entry : registry.replaceTemplates.entrySet()) {
             entry.setValue(List.copyOf(entry.getValue())); // trim
         }
 
         registry.internal.clear();
-        for (var plugin : OpenInInventoryPlugin.REGISTRY_EXPOSED_CUZ_LAZINESS) {
-            plugin.registerAction(OpenInInventory.ACTION_REGISTRY);
-        }
+        forEachPlugin(ACTION_REGISTRY, OpenInInventoryPlugin::registerAction);
         for (var entry : registry.internal.entrySet()) {
             entry.setValue(List.copyOf(entry.getValue())); // trim
         }
