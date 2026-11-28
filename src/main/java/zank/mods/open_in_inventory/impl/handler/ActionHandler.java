@@ -254,18 +254,13 @@ public class ActionHandler {
                 return this;
             }
 
-            Slot swapTarget = null;
-            for (Slot slot : screen.getMenu().slots) {
-                if (slot.getContainerSlot() == this.swapFrom) {
-                    swapTarget = slot;
-                    break;
-                }
-            }
+            var swapTarget = screen.getMenu().findSlot(player.getInventory(), this.swapFrom);
 
-            if (swapTarget != null) {
+            if (swapTarget.isPresent()) {
+                var slotIndex = swapTarget.getAsInt();
                 ((AccessHandledScreen) screen).invokeSlotClicked(
-                    swapTarget,
-                    swapTarget.index,
+                    screen.getMenu().getSlot(slotIndex),
+                    slotIndex,
                     swapTo,
                     //$ if <26.1 'net.minecraft.world.inventory.ClickType.SWAP' else 'net.minecraft.world.inventory.ContainerInput.SWAP'
                     net.minecraft.world.inventory.ClickType.SWAP
