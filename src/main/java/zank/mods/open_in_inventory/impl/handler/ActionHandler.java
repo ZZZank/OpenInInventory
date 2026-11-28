@@ -94,7 +94,7 @@ public class ActionHandler {
             screen != null
             && player != null
             && focused != null
-            && !OpenInInventory.isShiftPressed(Minecraft.getInstance())
+            && !OpenInInventory.isShiftPressed(client)
             // config
             && (!OpenInInventory.CONFIG.requireSingleStack() || focused.getItem().getCount() == 1)
             && (!OpenInInventory.CONFIG.requireEmptyMainHand() || player.getMainHandItem().isEmpty())
@@ -110,12 +110,12 @@ public class ActionHandler {
     }
 
     private static void toggleSneak(Minecraft client, boolean sneak) {
+        // when 'toggleCrouch' is on, press the key once will toggle sneak on/off
         if (client.options.toggleCrouch().get()) {
-            // when 'toggleCrouch' is on, press the key once will toggle sneak on/off
-            // if pressing: sneaking = !sneaking
+            // if pressing: sneaking <- !sneaking
             client.options.keyShift.setDown(true);
         } else {
-            // sneaking = pressing
+            // sneaking <- pressing
             client.options.keyShift.setDown(sneak);
         }
     }
@@ -140,15 +140,16 @@ public class ActionHandler {
 
     /// before anything happened
     private record Idle() implements ActionState {
+        @Nullable
         @Override
-        public ActionState onRightClick(Minecraft client, Screen _screen) {
+        public ActionState onRightClick(Minecraft client, Screen screen) {
             var player = client.player;
             var world = client.level;
-            if (player == null || world == null || !(_screen instanceof AbstractContainerScreen<?> screen)) {
+            if (player == null || world == null || !(screen instanceof AccessHandledScreen access)) {
                 return null;
             }
 
-            var focused = ((AccessHandledScreen) screen).getHoveredSlot();
+            var focused = access.getHoveredSlot();
             var matched = matchAction(client, focused);
             if (matched == null) {
                 return null;
@@ -167,11 +168,11 @@ public class ActionHandler {
                     focused.getContainerSlot(),
                     focused.index,
                     swapTo,
-                    screen
+                    access
                 );
             }
 
-            ((AccessHandledScreen) screen).invokeSlotClicked(
+            access.invokeSlotClicked(
                 focused,
                 focused.index,
                 swapTo,
