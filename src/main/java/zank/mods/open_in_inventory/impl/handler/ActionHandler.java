@@ -268,12 +268,12 @@ public class ActionHandler {
 
             if (swapTarget.isPresent()) {
                 var slotIndex = swapTarget.getAsInt();
-                //~ if >1.21 'handleInventoryMouseClick' -> 'handleContainerInput'
+                //~ if >26 'handleInventoryMouseClick' -> 'handleContainerInput'
                 client.gameMode.handleInventoryMouseClick(
                     menu.containerId,
                     slotIndex,
                     swapTo,
-                    //~ if >1.21 'net.minecraft.world.inventory.ClickType' -> 'net.minecraft.world.inventory.ContainerInput'
+                    //~ if >26 'net.minecraft.world.inventory.ClickType' -> 'net.minecraft.world.inventory.ContainerInput'
                     net.minecraft.world.inventory.ClickType.SWAP,
                     player
                 );
