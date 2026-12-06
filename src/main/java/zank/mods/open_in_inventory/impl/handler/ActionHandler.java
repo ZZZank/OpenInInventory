@@ -12,7 +12,6 @@ import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -246,43 +245,44 @@ public class ActionHandler {
     private record Used(int swapFrom, int swapTo) implements ActionState {
         @Override
         public ActionState screenClosed(Minecraft client) {
-            var player = client.player;
-            if (player != null) {
-                if (OpenInInventory.CONFIG.debug()) {
-                    OpenInInventory.LOGGER.info("USED -> SWAP_BACK_SCREEN");
-                }
-                client.setScreen(new InventoryScreen(player));
+            if (OpenInInventory.CONFIG.debug()) {
+                OpenInInventory.LOGGER.info("USED -> SWAP_BACK");
             }
-            return new SwapBackScreen(swapFrom, swapTo);
+            // defer swap back action to the next tick
+            return new SwapBack(swapFrom, swapTo);
         }
     }
 
-    /// the screen for swapping back stack is opened
-    private record SwapBackScreen(int swapFrom, int swapTo) implements ActionState {
+    private record SwapBack(int swapFrom, int swapTo) implements ActionState {
         @Override
         public ActionState tick(Minecraft client, ClientLevel world) {
             var player = client.player;
-            if (player == null || !(client.screen instanceof AbstractContainerScreen<?> screen)) {
+            if (player == null || client.gameMode == null) {
                 return this;
             }
 
-            var swapTarget = screen.getMenu().findSlot(player.getInventory(), this.swapFrom);
+            // no screen is needed: the current container menu is exactly what the server validates
+            // clicks against, and every menu containing the player inventory exposes the slot
+            var menu = player.containerMenu;
+            var swapTarget = menu.findSlot(player.getInventory(), this.swapFrom);
 
             if (swapTarget.isPresent()) {
                 var slotIndex = swapTarget.getAsInt();
-                ((AccessHandledScreen) screen).invokeSlotClicked(
-                    screen.getMenu().getSlot(slotIndex),
+                //~ if >1.21 'handleInventoryMouseClick' -> 'handleContainerInput'
+                client.gameMode.handleInventoryMouseClick(
+                    menu.containerId,
                     slotIndex,
                     swapTo,
-                    //$ if <26.1 'net.minecraft.world.inventory.ClickType.SWAP' else 'net.minecraft.world.inventory.ContainerInput.SWAP'
-                    net.minecraft.world.inventory.ClickType.SWAP
+                    //~ if >1.21 'net.minecraft.world.inventory.ClickType' -> 'net.minecraft.world.inventory.ContainerInput'
+                    net.minecraft.world.inventory.ClickType.SWAP,
+                    player
                 );
             } else if (OpenInInventory.CONFIG.debug()) {
                 OpenInInventory.LOGGER.warn("Unable to locate previously swapped slot at {}, skipping", swapFrom);
             }
 
             if (OpenInInventory.CONFIG.debug()) {
-                OpenInInventory.LOGGER.info("SWAP_BACK_SCREEN -> IDLE");
+                OpenInInventory.LOGGER.info("SWAP_BACK -> IDLE");
             }
 
             return ActionState.IDLE;
