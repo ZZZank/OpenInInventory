@@ -78,8 +78,16 @@ public class ActionHandler {
 
         var client = Minecraft.getInstance();
         if (client.screen instanceof AccessHandledScreen access) {
-            var matched = matchAction(client, access.getHoveredSlot());
-            if (matched != null) {
+            if (matchAction(client, access.getHoveredSlot()) == null) {
+                return;
+            }
+            if (OpenInInventory.CONFIG.requireShift()) {
+                if (OpenInInventory.isShiftPressed(client)) {
+                    lines.add(Component.translatable("open_in_inventory.tooltip.use"));
+                } else {
+                    lines.add(Component.translatable("open_in_inventory.tooltip.use_shift"));
+                }
+            } else {
                 lines.add(Component.translatable("open_in_inventory.tooltip.use"));
             }
         }
@@ -94,7 +102,6 @@ public class ActionHandler {
             screen != null
             && player != null
             && focused != null
-            && !OpenInInventory.isShiftPressed(client)
             // config
             && (!OpenInInventory.CONFIG.requireSingleStack() || focused.getItem().getCount() == 1)
             && (!OpenInInventory.CONFIG.requireEmptyMainHand() || player.getMainHandItem().isEmpty())
@@ -145,7 +152,11 @@ public class ActionHandler {
         public ActionState onRightClick(Minecraft client, Screen screen) {
             var player = client.player;
             var world = client.level;
-            if (player == null || world == null || !(screen instanceof AccessHandledScreen access)) {
+            if (player == null
+                || world == null
+                || !(screen instanceof AccessHandledScreen access)
+                || OpenInInventory.isShiftPressed(client) != OpenInInventory.CONFIG.requireShift()
+            ) {
                 return null;
             }
 

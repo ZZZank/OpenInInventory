@@ -1,6 +1,7 @@
 {
   "open_in_inventory.tooltip.": "",
   "open_in_inventory.tooltip.use": "右键点击打开",
+  "open_in_inventory.tooltip.use_shift": "Shift + 右键点击打开",
   "open_in_inventory.config.": "",
   "open_in_inventory.config.refresh": "在游戏内可使用指令 `/open-in-inventory refresh` 刷新配置",
   "open_in_inventory.config.enabled_items": "格式：物品ID，或 { stack: ItemStack, sneak?: 布尔值 }，? 表示可选\n物品ID为字符串，例如 `example_mod:bag`。可使用模板一次性支持多个物品，例如 `example:{color}_bag`\n使用 `/open-in-inventory replaceTemplate ...` 命令查看有效模板。你也可以使用 `{a|b|c}` 形式作为一次性模板",
@@ -8,6 +9,7 @@
   "open_in_inventory.config.open_delay": "将物品切换至主手后，使用该物品前的延迟（单位：游戏刻）",
   "open_in_inventory.config.require_single_stack": "对物品数量超过1的物品堆禁用背包内打开功能",
   "open_in_inventory.config.require_empty_main_hand": "当玩家主手持握物品时禁用背包内打开功能",
+  "open_in_inventory.config.require_shift": "仅在按住 Shift 时打开背包内打开功能；禁用时，按住 Shift 不会触发本模组",
   "open_in_inventory.config.screen_blacklist": "屏幕类名称列表，当前屏幕在列表中时，本模组会被禁用",
   "open_in_inventory.command.": "",
   "open_in_inventory.command.refresh": "配置与动作状态已刷新",

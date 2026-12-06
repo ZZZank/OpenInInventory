@@ -17,6 +17,7 @@ public record OpenInInventoryConfig(
     @SerializedName("screen_blacklist") Set<String> screenBlacklist,
     @SerializedName("require_empty_main_hand") boolean requireEmptyMainHand,
     @SerializedName("require_single_stack") boolean requireSingleStack,
+    @SerializedName("require_shift") boolean requireShift,
     @SerializedName("open_delay") int openDelay,
     @SerializedName("debug") boolean debug,
     @SerializedName("enabled_items") JsonArray enabledItems
@@ -28,6 +29,7 @@ public record OpenInInventoryConfig(
             new HashSet<>(),
             false,
             true,
+            false,
             3,
             false,
             new JsonArray()
