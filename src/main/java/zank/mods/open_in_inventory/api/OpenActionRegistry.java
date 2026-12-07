@@ -12,8 +12,10 @@ import net.minecraft.world.item.Items;
  */
 public interface OpenActionRegistry {
 
+    /// View registered [OpenAction]s
     Map<Item, List<OpenAction>> view();
 
+    /// Get the first [OpenAction] applicable to provided [ItemStack]
     OpenAction get(ItemStack stack);
 
     OpenAction register(ItemStack stack, boolean sneak);
