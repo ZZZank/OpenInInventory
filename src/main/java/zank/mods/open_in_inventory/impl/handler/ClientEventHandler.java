@@ -10,6 +10,9 @@ public class ClientEventHandler {
 
     public static void clientStarted(ClientLevel world) {
         OpenInInventory.refreshConfig();
+        if (OpenInInventory.COMMON != null) {
+            OpenInInventory.COMMON.actionHandler.reset();
+        }
     }
 
 }
