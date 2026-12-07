@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import zank.mods.open_in_inventory.OpenInInventory;
 import zank.mods.open_in_inventory.api.OpenAction;
+import zank.mods.open_in_inventory.mixin.AccessCreativeSlotWrapper;
 import zank.mods.open_in_inventory.mixin.AccessHandledScreen;
 
 import java.util.List;
@@ -165,7 +166,8 @@ public class ActionHandler {
                 return null;
             }
 
-            var swapFrom = focused.getContainerSlot();
+            var swapFrom = (focused instanceof AccessCreativeSlotWrapper wrapper ? wrapper.getTarget() : focused)
+                .getContainerSlot();
             var swapTo = player.getInventory()
                 //$ if <26.1 '.selected;' else '.getSelectedSlot();'
                 .selected;
@@ -175,7 +177,7 @@ public class ActionHandler {
             if (OpenInInventory.CONFIG.debug()) {
                 OpenInInventory.LOGGER.info(
                     "IDLE -> SWAPPED, attempt to swap slot(index {}, id {}) with hotbar {} in gui {}",
-                    focused.getContainerSlot(),
+                    swapFrom,
                     focused.index,
                     swapTo,
                     access
